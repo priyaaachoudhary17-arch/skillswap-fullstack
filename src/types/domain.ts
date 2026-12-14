@@ -5,7 +5,7 @@ export type DemoContext = { workspaceId: string; activeMemberId: string; members
 export type Offer = {
   id: string; mentor_id: string; mentor_name: string; title: string; category: string;
   level: OfferLevel; duration_minutes: number; credit_cost: number; description: string;
-  rating_average: number | null; rating_count: number; open_slot_count: number; fully_booked: boolean;
+  rating_average: number | null; rating_count: number; open_slot_count: number; fully_booked: boolean; is_own_offer: boolean;
   slots: { id: string; starts_at: string; ends_at: string }[];
 };
 export type WalletData = { balance: number; transactions: {
