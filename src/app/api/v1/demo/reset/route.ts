@@ -2,5 +2,5 @@ import { successResponse, toErrorResponse, withRequestContext } from "@/server/h
 import { resetWorkspace } from "@/server/local-db";
 export const runtime = "nodejs";
 export async function POST() {
-  return withRequestContext(({workspaceId}) => { try { return successResponse(resetWorkspace(workspaceId)); } catch (e) { return toErrorResponse(e); } });
+  return withRequestContext(async ({workspaceId}) => { try { return successResponse(await resetWorkspace(workspaceId)); } catch (e) { return toErrorResponse(e); } });
 }

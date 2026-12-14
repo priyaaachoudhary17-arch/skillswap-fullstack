@@ -30,12 +30,16 @@ async function transaction<T>(work: (client: PoolClient) => Promise<T>): Promise
   }
 }
 
+function positional(text: string): string {
+  let i = 0;
+  return text.replace(/\?/g, () => `$${++i}`);
+}
 async function query(client: PoolClient | Pool, text: string, params?: unknown[]): Promise<unknown[]> {
-  const result = await client.query(text, params);
+  const result = await client.query(positional(text), params);
   return result.rows;
 }
 async function row(client: PoolClient | Pool, text: string, params?: unknown[]): Promise<unknown> {
-  const result = await client.query(text, params);
+  const result = await client.query(positional(text), params);
   return result.rows[0];
 }
 
@@ -295,7 +299,7 @@ async function seedWorkspace(client: PoolClient, workspaceId: string) {
   const historicalSlot=randomUUID();const historicalStart=new Date(now.getTime()-2*24*60*60*1000);historicalStart.setHours(12,0,0,0);
   void client.query("INSERT INTO slots(id,workspace_id,offer_id,starts_at,ends_at,created_at) VALUES($1,$2,$3,$4,$5,$6)", [historicalSlot,workspaceId,offerIds[6],iso(historicalStart),iso(historicalStart.getTime()+3600000),nowIso]);
   const completedId=await addBooking({offerIndex:6,slotId:historicalSlot,learner:1,credits:2,status:"COMPLETED",codeLabel:"DONE"});
-  await client.query("INSERT INTO ratings(id,workspace_id,booking_id,offer_id,learner_id,score,created_at) VALUES($1,$2,$3,$4,$5,$6)", [randomUUID(),workspaceId,completedId,offerIds[6],members[1],5,nowIso]);
+  await client.query("INSERT INTO ratings(id,workspace_id,booking_id,offer_id,learner_id,score,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)", [randomUUID(),workspaceId,completedId,offerIds[6],members[1],5,nowIso]);
 }
 
 async function seedWorkspaceIntoExisting(client: PoolClient, workspaceId:string){
@@ -313,7 +317,7 @@ async function seedWorkspaceIntoExisting(client: PoolClient, workspaceId:string)
   const full=randomUUID();const fStart=new Date(now.getTime()+5*3600000);void client.query("INSERT INTO slots(id,workspace_id,offer_id,starts_at,ends_at,created_at) VALUES($1,$2,$3,$4,$5,$6)", [full,workspaceId,offerIds[0],iso(fStart),iso(fStart.getTime()+60*60000),nowIso]);await add(0,full,4,2,"BOOKED","FULL");
   await add(1,slotMap["1"][0],3,1,"BOOKED","CAP1");await add(2,slotMap["2"][0],3,1,"BOOKED","CAP2");await add(3,slotMap["3"][0],3,1,"BOOKED","CAP3");
   await add(4,slotMap["4"][0],5,2,"BOOKED","OVER");await add(11,slotMap["11"][0],1,1,"BOOKED","FULLY");
-  const hist=randomUUID();const hStart=new Date(now.getTime()-2*86400000);hStart.setHours(12,0,0,0);void client.query("INSERT INTO slots(id,workspace_id,offer_id,starts_at,ends_at,created_at) VALUES($1,$2,$3,$4,$5,$6)", [hist,workspaceId,offerIds[6],iso(hStart),iso(hStart.getTime()+3600000),nowIso]);const done=await add(6,hist,1,2,"COMPLETED","DONE");await client.query("INSERT INTO ratings(id,workspace_id,booking_id,offer_id,learner_id,score,created_at) VALUES($1,$2,$3,$4,$5,$6)", [randomUUID(),workspaceId,done,offerIds[6],members[1],5,nowIso]);
+  const hist=randomUUID();const hStart=new Date(now.getTime()-2*86400000);hStart.setHours(12,0,0,0);void client.query("INSERT INTO slots(id,workspace_id,offer_id,starts_at,ends_at,created_at) VALUES($1,$2,$3,$4,$5,$6)", [hist,workspaceId,offerIds[6],iso(hStart),iso(hStart.getTime()+3600000),nowIso]);const done=await add(6,hist,1,2,"COMPLETED","DONE");await client.query("INSERT INTO ratings(id,workspace_id,booking_id,offer_id,learner_id,score,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)", [randomUUID(),workspaceId,done,offerIds[6],members[1],5,nowIso]);
 }
 
 export async function ensureDemoSession(rawToken?: string | null): Promise<{ token: string; context: DemoContext | null }> {
@@ -441,7 +445,7 @@ export async function rateBooking(workspaceId:string,activeMemberId:string,booki
     if(b.learner_id!==activeMemberId)throw new DomainError("NOT_BOOKING_LEARNER","Only the learner can rate this session.",403);
     if(b.status!=="COMPLETED")throw new DomainError("SESSION_NOT_COMPLETED","You can rate a session only after it is completed.",409);
     if(await row(client,"SELECT id FROM ratings WHERE booking_id=$1", [bookingId]))throw new DomainError("RATING_ALREADY_EXISTS","You have already rated this completed session.",409);
-    await client.query("INSERT INTO ratings(id,workspace_id,booking_id,offer_id,learner_id,score,created_at) VALUES($1,$2,$3,$4,$5,$6)", [randomUUID(),workspaceId,bookingId,b.offer_id,activeMemberId,score,iso(new Date())]);
+    await client.query("INSERT INTO ratings(id,workspace_id,booking_id,offer_id,learner_id,score,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)", [randomUUID(),workspaceId,bookingId,b.offer_id,activeMemberId,score,iso(new Date())]);
     const aggregate=await row(pool,"SELECT AVG(score) AS average,COUNT(*) AS count FROM ratings WHERE offer_id=$1", [b.offer_id]) as {average:number;count:number};return {success:true,ratingAverage:Number(aggregate.average),ratingCount:Number(aggregate.count)};
   });
 }
@@ -465,7 +469,7 @@ export async function getWallet(workspaceId:string,activeMemberId:string){
     FROM ledger_entries e JOIN ledger_transactions t ON t.id=e.transaction_id LEFT JOIN bookings b ON b.id=t.booking_id
     WHERE e.workspace_id=$1 AND e.account_id=$2 ORDER BY e.created_at DESC,e.id DESC`, [workspaceId,account]) as any[];
   const balance=rows.reduce((sum,row_)=>sum+Number(row_.delta_credits),0);
-  const txCheck=await query(pool,`SELECT t.id,COALESCE(SUM(e.delta_credits),0) AS total FROM ledger_transactions t JOIN ledger_entries e ON e.transaction_id=t.id WHERE t.workspace_id=$1 GROUP BY t.id HAVING total<>0`, [workspaceId]) as any[];
+  const txCheck=await query(pool,`SELECT t.id,COALESCE(SUM(e.delta_credits),0) AS total FROM ledger_transactions t JOIN ledger_entries e ON e.transaction_id=t.id WHERE t.workspace_id=$1 GROUP BY t.id HAVING COALESCE(SUM(e.delta_credits),0)<>0`, [workspaceId]) as any[];
   return {balance,transactions:rows.map(r=>({id:r.id,type:r.transaction_type,description:r.description,amount:Number(r.delta_credits),created_at:r.created_at,booking_id:r.booking_id,booking_code:r.booking_code})),reconciled:txCheck.length===0};
 }
 export async function getLedger(workspaceId:string,activeMemberId:string){return await getWallet(workspaceId,activeMemberId);}

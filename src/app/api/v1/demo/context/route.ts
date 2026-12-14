@@ -3,8 +3,8 @@ import { getDemoContext } from "@/server/local-db";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function GET() {
-  return withRequestContext(({workspaceId}) => {
-    const context = getDemoContext(workspaceId);
+  return withRequestContext(async ({workspaceId}) => {
+    const context = await getDemoContext(workspaceId);
     return context ? successResponse(context) : successResponse({workspaceId,activeMemberId:null,members:[]});
   });
 }

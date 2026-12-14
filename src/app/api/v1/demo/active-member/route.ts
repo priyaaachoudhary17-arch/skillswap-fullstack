@@ -6,5 +6,5 @@ export const runtime = "nodejs";
 export async function PATCH(request: NextRequest) {
   const parsed = activeMemberSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return errorResponse("INVALID_MEMBER", "Select a valid demo member.", 422, parsed.error.flatten());
-  return withRequestContext(({workspaceId}) => { try { return successResponse(setActiveMember(workspaceId, parsed.data.memberId)); } catch (e) { return toErrorResponse(e); } });
+  return withRequestContext(async ({workspaceId}) => { try { return successResponse(await setActiveMember(workspaceId, parsed.data.memberId)); } catch (e) { return toErrorResponse(e); } });
 }

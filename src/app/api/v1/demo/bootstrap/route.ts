@@ -15,6 +15,7 @@ export async function POST() {
     return response;
   } catch (error) {
     console.error("Local demo bootstrap failed", error);
-    return errorResponse("LOCAL_BOOTSTRAP_FAILED", "Could not initialize the local demo database. Check that the project folder is writable and restart the server.", 500);
+    const message = error instanceof Error ? error.message : String(error);
+    return errorResponse("LOCAL_BOOTSTRAP_FAILED", `Bootstrap failed: ${message}`, 500);
   }
 }
