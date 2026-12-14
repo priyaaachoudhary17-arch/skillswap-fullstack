@@ -6,13 +6,17 @@ import { ArrowUpRight, Search, SlidersHorizontal, Clock3, Star, Users, X } from 
 import { api } from "@/lib/api";
 import type { Offer } from "@/types/domain";
 import { Eyebrow, Status, LoadingState, ErrorState, EmptyState } from "@/components/ui";
+import { useDemo } from "@/components/providers";
 
 export default function MarketplacePage(){
+  const {context,loading:ctxLoading,error:ctxError}=useDemo();
   const [search,setSearch]=useState("");const [category,setCategory]=useState("all");const [level,setLevel]=useState("all");const [sortBy,setSortBy]=useState("rating");const [order,setOrder]=useState("desc");const [filterOpen,setFilterOpen]=useState(false);
   const queryString=useMemo(()=>new URLSearchParams({search,category,level,sortBy,order}).toString(),[search,category,level,sortBy,order]);
-  const query=useQuery({queryKey:["offers",queryString],queryFn:()=>api<{offers:Offer[];total:number;categories:string[]}>(`/offers?${queryString}`)});
+  const query=useQuery({queryKey:["offers",queryString],queryFn:()=>api<{offers:Offer[];total:number;categories:string[]}>(`/offers?${queryString}`),enabled:!!context});
   const offers=query.data?.offers||[];
   const categories=["all",...(query.data?.categories||["Programming","Design","Communication","Productivity","Music","Career"])];
+  if(ctxLoading||query.isLoading)return <LoadingState label="Preparing your learning space…"/>;
+  if(ctxError||query.error)return <ErrorState title="Something went wrong" message={(ctxError||query.error?.message)||"Could not load the marketplace."} onRetry={()=>{query.refetch();}} />;
   return <div className="page-stack">
     <div className="marketplace-banner"><div><Eyebrow>THE SKILL MARKETPLACE · 01</Eyebrow><h1>Curiosity looks<br/><em>good on you.</em></h1><p>Find a person who knows what you want to learn. Their time could be your next big idea.</p></div><div className="banner-stamp"><span>OPEN</span><strong>EXCHANGE</strong><small>ALL SKILLS WELCOME</small></div><div className="banner-rings"><i/><i/><i/></div></div>
     <div className="market-toolbar"><div><div className="eyebrow">BROWSE THE COMMUNITY</div><h2>Find your next skill <span>{query.data?.total??"—"} offers</span></h2></div><button className="filter-toggle" onClick={()=>setFilterOpen(v=>!v)}><SlidersHorizontal size={16}/> Filters</button></div>
@@ -23,7 +27,7 @@ export default function MarketplacePage(){
       <select value={sortBy+":"+order} onChange={e=>{const [s,o]=e.target.value.split(":");setSortBy(s);setOrder(o);}} aria-label="Sort offers"><option value="rating:desc">Top rated</option><option value="creditCost:asc">Lowest credits</option><option value="creditCost:desc">Highest credits</option><option value="rating:asc">Lowest rated</option></select>
       {(search||category!=="all"||level!=="all")&&<button className="clear-filters" onClick={()=>{setSearch("");setCategory("all");setLevel("all");}}>Clear <X size={13}/></button>}
     </div>
-    {query.isLoading?<LoadingState label="Finding skills in your community…"/>:query.error?<ErrorState message={query.error.message} onRetry={()=>query.refetch()}/>:offers.length===0?<EmptyState icon={<Search/>} title="No matching skills yet" description="Try a different search or clear one of your filters."/>:
+    {offers.length===0?<EmptyState icon={<Search/>} title="No matching skills yet" description="Try a different search or clear one of your filters."/>:
       <div className="offer-grid">{offers.map((offer,i)=><Link href={`/marketplace/${offer.id}`} className={`offer-card offer-tone-${i%4}`} key={offer.id}>
         <div className="offer-card-top"><span className="offer-category">{offer.category}</span><span className="offer-level">{offer.level}</span></div>
         <div className="offer-artwork"><div className="artwork-lines"/><div className="artwork-index">{String(i+1).padStart(2,"0")}</div><div className="artwork-symbol">{offer.category==="Programming"?"</>":offer.category==="Design"?"✳":offer.category==="Music"?"♫":offer.category==="Communication"?"↗":"◎"}</div><div className="artwork-title">{offer.category.toUpperCase()}</div></div>

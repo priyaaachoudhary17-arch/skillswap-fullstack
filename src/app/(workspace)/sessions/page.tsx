@@ -3,17 +3,19 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Clock3, Star, X, XCircle, ArrowUpRight, RotateCcw, AlertCircle } from "lucide-react";
 import { api } from "@/lib/api";
+import { useDemo } from "@/components/providers";
 import type { SessionRecord } from "@/types/domain";
 import { Button, EmptyState, ErrorState, Eyebrow, LoadingState, PageHeading, Panel, Status } from "@/components/ui";
 
 function prettyDate(value:string){return new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}).format(new Date(value));}
 export default function SessionsPage(){
+  const {context,loading:ctxLoading}=useDemo();
   const qc=useQueryClient();const [tab,setTab]=useState("all");const [messages,setMessages]=useState<Record<string,string>>({});const [cancelTarget,setCancelTarget]=useState<SessionRecord|null>(null);
-  const q=useQuery({queryKey:["sessions","learner"],queryFn:()=>api<{sessions:SessionRecord[]}>('/bookings?view=learner')});
+  const q=useQuery({queryKey:["sessions","learner"],queryFn:()=>api<{sessions:SessionRecord[]}>('/bookings?view=learner'),enabled:!!context});
   const cancel=useMutation({mutationFn:(id:string)=>api(`/bookings/${id}/cancel`,{method:"POST",body:JSON.stringify({idempotencyKey:crypto.randomUUID()})}),onSuccess:async()=>{setCancelTarget(null);await qc.invalidateQueries();},onError:(e:any,id)=>setMessages(m=>({...m,[id]:e.message}))});
   const rate=useMutation({mutationFn:({id,score}:{id:string;score:number})=>api(`/bookings/${id}/rating`,{method:"POST",body:JSON.stringify({score})}),onSuccess:async()=>{await qc.invalidateQueries();},onError:(e:any,vars)=>setMessages(m=>({...m,[vars.id]:e.message}))});
   const sessions=q.data?.sessions||[];const filtered=useMemo(()=>sessions.filter(s=>tab==="all"||s.status===tab.toUpperCase()),[sessions,tab]);
-  if(q.isLoading)return <LoadingState label="Gathering your sessions…"/>;
+  if(ctxLoading||q.isLoading)return <LoadingState label="Gathering your sessions…"/>;
   if(q.error)return <ErrorState message={q.error.message} onRetry={()=>q.refetch()}/>;
   const upcoming=sessions.filter(s=>s.status==="BOOKED").length;
   const refundPreview=cancelTarget?(new Date(cancelTarget.starts_at).getTime()-Date.now()>=2*60*60*1000?cancelTarget.credits:Math.floor(cancelTarget.credits/2)):0;

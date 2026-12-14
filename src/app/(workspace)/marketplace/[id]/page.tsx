@@ -5,15 +5,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpRight, CalendarClock, Check, Clock3, ShieldCheck, Star, Users, Waves } from "lucide-react";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { useDemo } from "@/components/providers";
 import type { Offer } from "@/types/domain";
 import { Button, Eyebrow, ErrorState, LoadingState, Status } from "@/components/ui";
 
 function localDate(date:string){return new Intl.DateTimeFormat("en-IN",{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(date));}
 export default function OfferDetailPage(){
+  const {context,loading:ctxLoading}=useDemo();
   const {id}=useParams<{id:string}>();const router=useRouter();const qc=useQueryClient();const [slotId,setSlotId]=useState("");const [message,setMessage]=useState("");
-  const q=useQuery({queryKey:["offer",id],queryFn:()=>api<Offer>(`/offers/${id}`)});
+  const q=useQuery({queryKey:["offer",id],queryFn:()=>api<Offer>(`/offers/${id}`),enabled:!!context});
   const booking=useMutation({mutationFn:()=>api<{bookingId:string;bookingCode:string;creditsDeducted:number;newBalance:number}>("/bookings",{method:"POST",body:JSON.stringify({offerId:id,slotId,idempotencyKey:crypto.randomUUID()})}),onSuccess:async(data)=>{await qc.invalidateQueries();router.push(`/booking/${data.bookingId}`);},onError:(e)=>setMessage(e.message)});
-  if(q.isLoading)return <LoadingState label="Opening the skill offer…"/>;
+  if(ctxLoading||q.isLoading)return <LoadingState label="Opening the skill offer…"/>;
   if(q.error||!q.data)return <ErrorState message={q.error?.message||"Offer not found."}/>;
   const offer=q.data;
   return <div className="page-stack offer-detail-page"><Link href="/marketplace" className="back-link"><ArrowLeft size={16}/> Back to marketplace</Link>

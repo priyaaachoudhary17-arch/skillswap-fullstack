@@ -10,9 +10,9 @@ import { ResetDemoButton } from "@/components/layout/app-shell";
 const money=(n:number)=>`${n>0?"+":""}${n} CR`;
 const date=(value:string)=>new Intl.DateTimeFormat("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(value));
 export default function WalletPage(){
-  const {context}=useDemo();
-  const q=useQuery({queryKey:["wallet",context?.activeMemberId],queryFn:()=>api<WalletData>("/wallet")});
-  if(q.isLoading)return <LoadingState label="Recalculating your credit ledger…"/>;
+  const {context,loading:ctxLoading}=useDemo();
+  const q=useQuery({queryKey:["wallet",context?.activeMemberId],queryFn:()=>api<WalletData>("/wallet"),enabled:!!context});
+  if(ctxLoading||q.isLoading)return <LoadingState label="Recalculating your credit ledger…"/>;
   if(q.error||!q.data)return <ErrorState message={q.error?.message||"Wallet unavailable."} onRetry={()=>q.refetch()}/>;
   const data=q.data;
   return <div className="page-stack"><PageHeading eyebrow="YOUR CONTRIBUTION · 02" title="The credit current." description="Every credit has a story. Follow what you have spent, earned and received back." action={<ResetDemoButton/>}/>

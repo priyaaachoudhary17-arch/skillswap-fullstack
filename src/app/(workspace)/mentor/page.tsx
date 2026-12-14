@@ -3,19 +3,21 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Check, Plus, Sparkles, Users, X } from "lucide-react";
 import { api } from "@/lib/api";
+import { useDemo } from "@/components/providers";
 import type { Offer, SessionRecord } from "@/types/domain";
 import { Button, EmptyState, ErrorState, Eyebrow, LoadingState, PageHeading, Panel, Status } from "@/components/ui";
 
 const todayLocal=(days:number,hour:number)=>{const d=new Date();d.setDate(d.getDate()+days);d.setHours(hour,0,0,0);d.setMinutes(d.getMinutes()===0?0:0);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 export default function MentorPage(){
+  const {context,loading:ctxLoading}=useDemo();
   const qc=useQueryClient();const [now,setNow]=useState(()=>Date.now());const [showForm,setShowForm]=useState(false);const [error,setError]=useState("");const [success,setSuccess]=useState("");
   const [form,setForm]=useState({title:"",category:"Programming",level:"Beginner",durationMinutes:60,creditCost:3,description:"",slots:[todayLocal(1,17),todayLocal(3,11)]});
   useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),15000);return()=>window.clearInterval(timer);},[]);
-  const q=useQuery({queryKey:["sessions","mentor"],queryFn:()=>api<{sessions:SessionRecord[]}>("/bookings?view=mentor")});
-  const offersQuery=useQuery({queryKey:["my-offers"],queryFn:()=>api<{offers:Offer[]}>("/offers?mine=true")});
+  const q=useQuery({queryKey:["sessions","mentor"],queryFn:()=>api<{sessions:SessionRecord[]}>("/bookings?view=mentor"),enabled:!!context});
+  const offersQuery=useQuery({queryKey:["my-offers"],queryFn:()=>api<{offers:Offer[]}>("/offers?mine=true"),enabled:!!context});
   const create=useMutation({mutationFn:()=>api<{offerId:string}>("/offers",{method:"POST",body:JSON.stringify({...form,creditCost:Number(form.creditCost),durationMinutes:Number(form.durationMinutes),slots:form.slots.filter(Boolean).map(v=>new Date(v).toISOString())})}),onSuccess:async()=>{setSuccess("Your skill offer is live in the marketplace.");setError("");setShowForm(false);setForm(f=>({...f,title:"",description:""}));await qc.invalidateQueries();},onError:(e:any)=>setError(e.message)});
   const complete=useMutation({mutationFn:(id:string)=>api(`/bookings/${id}/complete`,{method:"POST",body:JSON.stringify({idempotencyKey:crypto.randomUUID()})}),onSuccess:async()=>{setSuccess("Session completed. Credits have been transferred to your wallet.");setError("");await qc.invalidateQueries();},onError:(e:any)=>setError(e.message)});
-  if(q.isLoading||offersQuery.isLoading)return <LoadingState label="Opening your mentor desk…"/>;
+  if(ctxLoading||q.isLoading||offersQuery.isLoading)return <LoadingState label="Opening your mentor desk…"/>;
   if(q.error||offersQuery.error)return <ErrorState message={q.error?.message||offersQuery.error?.message||"Mentor desk unavailable."} onRetry={()=>{q.refetch();offersQuery.refetch();}}/>;
   const sessions=q.data?.sessions||[];const booked=sessions.filter(s=>s.status==="BOOKED");const offers=offersQuery.data?.offers||[];
   return <div className="page-stack"><PageHeading eyebrow="YOUR TEACHING SPACE · 04" title="What can you share?" description="Make your knowledge available. When a learner completes a session with you, the credits are yours." action={<Button onClick={()=>{setShowForm(v=>!v);setError("");}}><Plus size={16}/> Create an offer</Button>}/>
