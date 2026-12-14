@@ -7,7 +7,7 @@ export async function POST() {
   try {
     const jar = await cookies();
     const existing = jar.get(DEMO_COOKIE)?.value;
-    const result = ensureDemoSession(existing);
+    const result = await ensureDemoSession(existing);
     const response = successResponse(result.context);
     if (!existing || existing !== result.token) response.cookies.set(DEMO_COOKIE, result.token, {
       httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 60,
