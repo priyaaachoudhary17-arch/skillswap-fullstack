@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+.env
+.env.local
+.vercel
+coverage
+playwright-report
+test-results
+*.log
+*.tsbuildinfo
+
+# Local-only SQLite database files
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
